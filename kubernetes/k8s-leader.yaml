@@ -1,0 +1,176 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: leader-headless
+  labels:
+    app: kvstore-leader
+spec:
+  clusterIP: None  # Headless service for StatefulSet
+  selector:
+    app: kvstore-leader
+  ports:
+  - name: grpc
+    port: 50051
+    targetPort: 50051
+    protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: leader-service
+  labels:
+    app: kvstore-leader
+spec:
+  type: LoadBalancer  # Or ClusterIP for internal only
+  selector:
+    app: kvstore-leader
+    role: active  # Only route to active leader
+  ports:
+  - name: grpc
+    port: 50051
+    targetPort: 50051
+    protocol: TCP
+  sessionAffinity: ClientIP  # Sticky sessions for consistency
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kvstore-leader
+  labels:
+    app: kvstore-leader
+spec:
+  serviceName: leader-headless
+  replicas: 2  # Two leader nodes for HA
+  selector:
+    matchLabels:
+      app: kvstore-leader
+  template:
+    metadata:
+      labels:
+        app: kvstore-leader
+    spec:
+      # Anti-affinity to ensure leaders run on different nodes
+      affinity: 
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - kvstore-leader
+              topologyKey: kubernetes.io/hostname
+      
+      containers:
+      - name: leader
+        image: kvstore-leader:latest  # Replace with your image
+        imagePullPolicy: Never  # For local development
+        
+        ports:
+        - name: grpc
+          containerPort: 50051
+          protocol: TCP
+        
+        env:
+        # Port configuration
+        - name: PORT
+          value: "50051"
+
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        
+        # Expose the Headless Service Domain (constant string)
+        - name: PEER_SERVICE_DOMAIN
+          value: "leader-headless.default.svc.cluster.local"
+        
+        # Port configuration (constant string)
+        - name: PEER_PORT
+          value: "50052"
+        
+        # Configuration from ConfigMap
+        envFrom:
+        - configMapRef:
+            name: leader-config
+        
+        # Resource limits
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        
+        # Liveness probe - checks if process is alive
+        livenessProbe:
+          grpc:
+            port: 50051
+            service: liveness  # Calls HealthCheck RPC
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        
+        # Readiness probe - checks if leader is ready to accept requests
+        readinessProbe:
+          grpc:
+            port: 50051
+            service: readiness  # Calls ReadinessCheck RPC
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 2
+        
+        # Graceful shutdown
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/bin/sh", "-c", "sleep 10"]
+        
+        # Security context
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+        
+        # Volume mounts for writable directories
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: logs
+          mountPath: /var/log/leader
+      
+      # Volumes
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: logs
+        emptyDir: {}
+      
+      # Service account for RBAC
+      serviceAccountName: kvstore-leader
+      
+      # DNS configuration for faster service discovery
+      dnsPolicy: ClusterFirst
+      dnsConfig:
+        options:
+        - name: ndots
+          value: "2"
+        - name: edns0
+  
+  # Update strategy - rolling update
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      partition: 0  # Update all pods
+  
+  # Pod management policy
+  podManagementPolicy: Parallel  # Start both pods simultaneously

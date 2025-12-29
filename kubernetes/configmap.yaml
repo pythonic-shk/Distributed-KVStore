@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: leader-config
+data:
+  NUM_PARTITIONS: "256"
+  REPLICATION_FACTOR: "3"
+  PEER_HEARTBEAT_TIMEOUT: "15"
+  WORKER_HEARTBEAT_TIMEOUT: "120"
+  LOG_LEVEL: "INFO"

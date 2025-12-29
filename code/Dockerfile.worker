@@ -1,0 +1,22 @@
+FROM python:3.9-slim
+
+WORKDIR /app
+
+# Install dependencies
+RUN pip install --no-cache-dir grpcio grpcio-tools
+
+# Copy proto file and generate Python code
+COPY kvstore.proto .
+RUN python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. kvstore.proto
+
+# Copy worker code
+COPY worker.py .
+
+# Create data directory
+RUN mkdir -p /data
+
+# Expose gRPC port
+EXPOSE 50052
+
+# Run worker
+CMD ["python", "worker.py", "worker-1", "50052", "/data", "leader-service:50051"]

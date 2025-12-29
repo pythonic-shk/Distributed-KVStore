@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Distributed KV Store - Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background: #111827;
+            color: white;
+        }
+    </style>
+</head>
+<body class="p-6">
+    <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <div class="flex justify-between items-center mb-8">
+            <h1 class="text-4xl font-bold flex items-center gap-3">
+                <svg class="w-10 h-10 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path>
+                </svg>
+                Distributed KV Store Dashboard
+            </h1>
+            <div class="flex items-center gap-4">
+                <label class="flex items-center gap-2 text-sm">
+                    <input type="checkbox" id="autoRefresh" checked class="w-4 h-4">
+                    Auto-refresh (5s)
+                </label>
+                <button onclick="fetchData()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">
+                    Refresh Now
+                </button>
+            </div>
+        </div>
+
+        <!-- Cluster Overview -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-gray-400">Leader</span>
+                    <svg class="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                </div>
+                <div class="text-2xl font-bold" id="leaderId">leader-1</div>
+                <div class="text-sm text-gray-500 mt-1">Active & Healthy</div>
+            </div>
+
+            <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-gray-400">Workers</span>
+                    <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"></path>
+                    </svg>
+                </div>
+                <div class="text-2xl font-bold" id="workerCount">3 / 3</div>
+                <div class="text-sm text-gray-500 mt-1">Healthy Workers</div>
+            </div>
+
+            <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-gray-400">Partitions</span>
+                    <svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path>
+                    </svg>
+                </div>
+                <div class="text-2xl font-bold" id="partitionCount">256</div>
+                <div class="text-sm text-gray-500 mt-1">Replication: <span id="replicationFactor">3</span>x</div>
+            </div>
+
+            <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-gray-400">Total Keys</span>
+                    <svg class="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+                    </svg>
+                </div>
+                <div class="text-2xl font-bold" id="totalKeys">45,804</div>
+                <div class="text-sm text-gray-500 mt-1">Across all nodes</div>
+            </div>
+        </div>
+
+        <!-- Performance Metrics -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
+                <div class="flex items-center gap-2 mb-4">
+                    <svg class="w-5 h-5 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                    </svg>
+                    <h3 class="text-lg font-semibold">Total Operations</h3>
+                </div>
+                <div class="text-3xl font-bold text-yellow-400" id="totalOps">136,113</div>
+            </div>
+
+            <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
+                <div class="flex items-center gap-2 mb-4">
+                    <svg class="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                    </svg>
+                    <h3 class="text-lg font-semibold">Avg Latency</h3>
+                </div>
+                <div class="text-3xl font-bold text-green-400" id="avgLatency">2.30 ms</div>
+            </div>
+
+            <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
+                <div class="flex items-center gap-2 mb-4">
+                    <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7"></path>
+                    </svg>
+                    <h3 class="text-lg font-semibold">Total Storage</h3>
+                </div>
+                <div class="text-3xl font-bold text-blue-400" id="totalStorage">1.45 GB</div>
+            </div>
+        </div>
+
+        <!-- Worker Details -->
+        <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
+            <h2 class="text-2xl font-bold mb-6 flex items-center gap-2">
+                <svg class="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"></path>
+                </svg>
+                Worker Nodes
+            </h2>
+            
+            <div id="workersList" class="space-y-4">
+                <!-- Workers will be inserted here by JavaScript -->
+            </div>
+        </div>
+
+        <!-- System Information -->
+        <div class="mt-8 bg-gray-800 rounded-lg p-6 border border-gray-700">
+            <h2 class="text-2xl font-bold mb-4 flex items-center gap-2">
+                <svg class="w-6 h-6 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                System Information
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div>
+                    <p class="text-gray-400">Consistent Hashing</p>
+                    <p class="font-semibold">Active - MD5 based partitioning</p>
+                </div>
+                <div>
+                    <p class="text-gray-400">Write-Ahead Logging</p>
+                    <p class="font-semibold">Enabled - Ensures durability</p>
+                </div>
+                <div>
+                    <p class="text-gray-400">Replication Strategy</p>
+                    <p class="font-semibold">Async replication with 3 copies</p>
+                </div>
+                <div>
+                    <p class="text-gray-400">Health Check Interval</p>
+                    <p class="font-semibold">10 seconds</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Mock data for demonstration
+        // In production, this would fetch from your gRPC gateway or REST API
+        
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return (bytes / Math.pow(k, i)).toFixed(2) + ' ' + sizes[i];
+        }
+
+        function formatTimestamp(timestamp) {
+            const seconds = Math.floor((Date.now() - timestamp) / 1000);
+            if (seconds < 60) return `${seconds}s ago`;
+            const minutes = Math.floor(seconds / 60);
+            if (minutes < 60) return `${minutes}m ago`;
+            return `${Math.floor(minutes / 60)}h ago`;
+        }
+
+        function fetchData() {
+            // Mock data - replace with actual API calls
+            const mockData = {
+                leader_id: 'kvstore-leader-0',
+                total_partitions: 256,
+                replication_factor: 3,
+                workers: [
+                    {
+                        worker_id: 'kvstore-worker-0',
+                        address: 'kvstore-worker-0.worker-service:50052',
+                        is_healthy: true,
+                        partitions: 85,
+                        total_keys: 15234,
+                        total_operations: 45678,
+                        avg_latency_ms: 2.3,
+                        disk_usage_bytes: 524288000,
+                        last_heartbeat: Date.now() - 2000
+                    },
+                    {
+                        worker_id: 'kvstore-worker-1',
+                        address: 'kvstore-worker-1.worker-service:50052',
+                        is_healthy: true,
+                        partitions: 86,
+                        total_keys: 14892,
+                        total_operations: 43201,
+                        avg_latency_ms: 2.1,
+                        disk_usage_bytes: 498765824,
+                        last_heartbeat: Date.now() - 3000
+                    },
+                    {
+                        worker_id: 'kvstore-worker-2',
+                        address: 'kvstore-worker-2.worker-service:50052',
+                        is_healthy: true,
+                        partitions: 85,
+                        total_keys: 15678,
+                        total_operations: 47234,
+                        avg_latency_ms: 2.5,
+                        disk_usage_bytes: 537919488,
+                        last_heartbeat: Date.now() - 1500
+                    }
+                ]
+            };
+
+            updateDashboard(mockData);
+        }
+
+        function updateDashboard(data) {
+            // Update overview
+            document.getElementById('leaderId').textContent = data.leader_id;
+            document.getElementById('partitionCount').textContent = data.total_partitions;
+            document.getElementById('replicationFactor').textContent = data.replication_factor;
+
+            const healthyWorkers = data.workers.filter(w => w.is_healthy).length;
+            document.getElementById('workerCount').textContent = `${healthyWorkers} / ${data.workers.length}`;
+
+            const totalKeys = data.workers.reduce((sum, w) => sum + w.total_keys, 0);
+            document.getElementById('totalKeys').textContent = totalKeys.toLocaleString();
+
+            const totalOps = data.workers.reduce((sum, w) => sum + w.total_operations, 0);
+            document.getElementById('totalOps').textContent = totalOps.toLocaleString();
+
+            const avgLatency = data.workers.reduce((sum, w) => sum + w.avg_latency_ms, 0) / data.workers.length;
+            document.getElementById('avgLatency').textContent = avgLatency.toFixed(2) + ' ms';
+
+            const totalStorage = data.workers.reduce((sum, w) => sum + w.disk_usage_bytes, 0);
+            document.getElementById('totalStorage').textContent = formatBytes(totalStorage);
+
+            // Update workers list
+            const workersList = document.getElementById('workersList');
+            workersList.innerHTML = data.workers.map(worker => `
+                <div class="bg-gray-700 rounded-lg p-5 border border-gray-600">
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="flex items-center gap-3">
+                            ${worker.is_healthy 
+                                ? '<svg class="w-6 h-6 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>'
+                                : '<svg class="w-6 h-6 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>'
+                            }
+                            <div>
+                                <h3 class="text-xl font-semibold">${worker.worker_id}</h3>
+                                <p class="text-sm text-gray-400">${worker.address}</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="px-3 py-1 rounded-full text-sm ${worker.is_healthy ? 'bg-green-900 text-green-300' : 'bg-red-900 text-red-300'}">
+                                ${worker.is_healthy ? 'Healthy ✓' : 'Unhealthy ✗'}
+                            </div>
+                            <p class="text-xs text-gray-500 mt-1">${formatTimestamp(worker.last_heartbeat)}</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+                        <div>
+                            <p class="text-sm text-gray-400">Partitions</p>
+                            <p class="text-lg font-semibold">${worker.partitions}</p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-400">Keys</p>
+                            <p class="text-lg font-semibold">${worker.total_keys.toLocaleString()}</p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-400">Operations</p>
+                            <p class="text-lg font-semibold">${worker.total_operations.toLocaleString()}</p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-400">Latency</p>
+                            <p class="text-lg font-semibold">${worker.avg_latency_ms.toFixed(2)} ms</p>
+                        </div>
+                        <div>
+                            <p class="text-sm text-gray-400">Disk Usage</p>
+                            <p class="text-lg font-semibold">${formatBytes(worker.disk_usage_bytes)}</p>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Initial load
+        fetchData();
+
+        // Auto-refresh
+        let refreshInterval;
+        document.getElementById('autoRefresh').addEventListener('change', (e) => {
+            if (e.target.checked) {
+                refreshInterval = setInterval(fetchData, 5000);
+            } else {
+                clearInterval(refreshInterval);
+            }
+        });
+
+        // Start auto-refresh
+        refreshInterval = setInterval(fetchData, 5000);
+    </script>
+</body>
+</html>

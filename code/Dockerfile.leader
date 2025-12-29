@@ -1,0 +1,28 @@
+FROM python:3.9-slim
+
+WORKDIR /app
+
+# Install dependencies
+RUN pip install --no-cache-dir grpcio grpcio-tools
+
+# Copy proto file and generate Python code
+COPY kvstore.proto .
+RUN python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. kvstore.proto
+
+# Copy leader code
+COPY leader.py .
+
+RUN useradd -m -u 1000 -s /bin/bash leader && \
+    mkdir -p /app /tmp /var/log/leader && \
+    chown -R leader:leader /app /tmp /var/log/leader
+
+# Copy virtual environment from builder
+ENV PATH="/opt/venv/bin:$PATH"
+
+USER leader
+
+# Expose gRPC port
+EXPOSE 50051
+
+# Run leader
+CMD ["sh", "-c", "python", "leader.py"]
